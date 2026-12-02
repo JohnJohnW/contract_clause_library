@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useSyncExternalStore } from "react";
 import type { BuilderClauseEntry } from "@/data/types";
 
 const STORAGE_KEY = "clause-library-builder";
@@ -31,14 +31,15 @@ function saveState(state: BuilderState) {
   }
 }
 
-export function useDocumentBuilder() {
-  const [state, setState] = useState<BuilderState>({ title: "", clauses: [] });
-  const [hydrated, setHydrated] = useState(false);
+// Nothing to subscribe to: this only tells the server render and hydration
+// (false) apart from every render in the browser after it (true).
+const noSubscribe = () => () => {};
 
-  useEffect(() => {
-    setState(loadState());
-    setHydrated(true);
-  }, []);
+export function useDocumentBuilder() {
+  const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
+  // The saved builder is read once, up front. Until hydration is done the
+  // builder shows its placeholder, so the server HTML still matches.
+  const [state, setState] = useState<BuilderState>(loadState);
 
   useEffect(() => {
     if (hydrated) {
